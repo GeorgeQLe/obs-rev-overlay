@@ -15,6 +15,7 @@
   const themeSelect = $("theme");
   const saveBtn = $("save-btn");
   const feedback = $("feedback");
+  const authFeedback = $("auth-feedback");
   const syncStatus = $("sync-status");
   const previewToggle = $("preview-toggle");
   const previewContainer = $("preview-container");
@@ -103,12 +104,32 @@
     password = passwordInput.value.trim();
     if (!password) return;
 
-    const stats = await fetchStats();
-    if (!stats) {
-      showFeedback("Could not connect to server", "error");
+    // A config update with no fields changes nothing and reports whether the password is right.
+    let authorized = false;
+    try {
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      authorized = res.ok;
+    } catch (e) {
+      console.error("Unlock error:", e);
+      authFeedback.textContent = "Could not connect to server";
+      return;
+    }
+    if (!authorized) {
+      authFeedback.textContent = "Wrong password";
       return;
     }
 
+    const stats = await fetchStats();
+    if (!stats) {
+      authFeedback.textContent = "Could not connect to server";
+      return;
+    }
+
+    authFeedback.textContent = "";
     populateForm(stats);
     updateSyncStatus(stats);
     authScreen.classList.add("hidden");
@@ -155,7 +176,7 @@
       });
 
       if (res.status === 401) {
-        showFeedback("Wrong password", "error");
+        authFeedback.textContent = "Wrong password";
         password = "";
         adminPanel.classList.add("hidden");
         authScreen.classList.remove("hidden");
