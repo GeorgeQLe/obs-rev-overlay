@@ -95,7 +95,8 @@ button:active {
   margin-top: 8px;
 }
 
-#feedback {
+#feedback,
+#auth-feedback {
   margin-top: 12px;
   font-size: 13px;
   text-align: center;
@@ -106,6 +107,7 @@ button:active {
   color: #4cff88;
 }
 
+#auth-feedback,
 #feedback.error {
   color: #ff4c6a;
 }

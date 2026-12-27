@@ -1,5 +1,6 @@
 import { resolve, normalize, join } from "path";
 import Stripe from "stripe";
+import { readTriggeredMilestones } from "./config";
 
 // --- Constants & Types ---
 
@@ -371,6 +372,7 @@ const server = Bun.serve({
 
       const { password: _pw, ...updates } = validated.value;
       data = { ...DEFAULT_DATA, ...updates };
+      data.triggeredMilestones = readTriggeredMilestones(config.triggeredMilestones, data.milestones);
       await saveData(data);
 
       return jsonResponse({ ok: true, data });

@@ -9,8 +9,10 @@ Built for the journey of vibe-coding to $1M in revenue.
 - **Live Stripe Revenue Bar** — Polls your Stripe account every 30 seconds and displays all-time net revenue as a progress bar toward your $1M goal
 - **Manual Cost Bar** — Track total business costs with a configurable budget cap, updated via a web admin panel
 - **Cyberpunk Neon Glow Theme** — Transparent floating bars with neon cyan (revenue) and magenta (costs) glow effects, scanlines, and a tech font
+- **Themes** — Switch between `cyberpunk`, `minimal` and `retro` in the admin panel
+- **Milestones** — Play a sound once when revenue passes an amount you choose
 - **Multiple Display Modes** — Show both bars, rotate between them with a fade transition, show one at a time, or switch to counter-only mode
-- **Admin Dashboard** — Password-protected web page to adjust costs, budget caps, display mode, and rotation interval during your stream
+- **Admin Dashboard** — Password-protected web page to adjust costs, budget caps, display mode, theme, milestones, and rotation interval during your stream; settings can be exported and imported as JSON
 - **Smooth Animations** — CSS transitions on bar fills and pulse effects when numbers update
 
 ## How It Works
@@ -52,7 +54,8 @@ Then in OBS:
 | Variable | Description |
 |---|---|
 | `STRIPE_SECRET_KEY` | Your Stripe API key (restricted key with **Balance: Read** permission is sufficient) |
-| `ADMIN_PASSWORD` | Password for the admin dashboard |
+| `STRIPE_ACCOUNT_ID` | Optional. The account to read when the key is an organization key |
+| `ADMIN_PASSWORD` | Password for the admin dashboard. Without it, no settings can be saved |
 
 ## Display Modes
 
