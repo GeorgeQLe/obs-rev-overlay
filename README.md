@@ -17,7 +17,7 @@ Built for the journey of vibe-coding to $1M in revenue.
 
 1. A local Bun server runs on port `4455`
 2. OBS loads `http://localhost:4455/overlay` as a Browser Source
-3. The server polls Stripe for net revenue (charges minus refunds) and serves it alongside your manually-set cost data
+3. The server polls Stripe for net revenue (charges minus refunds, see [What counts as revenue](#what-counts-as-revenue)) and serves it alongside your manually-set cost data
 4. The overlay renders cyberpunk-styled progress bars with real-time updates
 5. You control everything from the admin page at `http://localhost:4455/admin`
 
@@ -54,6 +54,14 @@ Then in OBS:
 | `STRIPE_SECRET_KEY` | Your Stripe API key (restricted key with **Balance: Read** permission is sufficient) |
 | `ADMIN_PASSWORD` | Password for the admin dashboard |
 
+## What Counts as Revenue
+
+The total is every successful payment minus every refund since the account was opened, read from Stripe's balance transactions. Card and non-card payments (bank debits, iDEAL and so on) both count.
+
+- Stripe fees, disputes, payouts and manual adjustments are **not** subtracted.
+- Amounts are shown in US dollars and are not converted. If your Stripe account settles in another currency, or in more than one, the number will be wrong; the server logs a warning when it sees several currencies.
+- The whole history is read each time the server starts, 100 transactions per request, so a large account takes a while to appear.
+
 ## Display Modes
 
 | Mode | Description |
@@ -63,6 +71,13 @@ Then in OBS:
 | `revenue` | Revenue bar only |
 | `costs` | Cost bar only |
 | `counter` | Text-only dollar amounts, no progress bars |
+
+## Development
+
+```bash
+bun test           # unit tests, no Stripe account needed
+bun run typecheck
+```
 
 ## License
 
