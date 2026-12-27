@@ -1,6 +1,7 @@
 import { resolve, normalize, join } from "path";
 import Stripe from "stripe";
 import { readTriggeredMilestones } from "./config";
+import { RevenueTracker } from "./revenue";
 
 // --- Constants & Types ---
 
@@ -39,15 +40,17 @@ const DEFAULT_DATA: AppData = {
 };
 
 let data: AppData;
-let currentRevenue = 0; // cents (integer) — converted to dollars at API boundary
-let lastFetchTimestamp = 0; // Unix seconds, tracks latest transaction seen
 let lastSyncTime = 0; // Unix ms of last successful Stripe poll
 let lastSyncError: string | null = null;
 let consecutiveFailures = 0;
+let warnedAboutCurrencies = false;
 const stripe = STRIPE_SECRET_KEY
   ? new Stripe(STRIPE_SECRET_KEY, {
       ...(STRIPE_ACCOUNT_ID ? { stripeContext: STRIPE_ACCOUNT_ID } : {}),
     })
+  : null;
+const tracker = stripe
+  ? new RevenueTracker((params) => stripe.balanceTransactions.list(params))
   : null;
 
 // --- Data Helpers ---
@@ -180,55 +183,29 @@ function validateConfig(
 
 // --- Stripe Integration ---
 
-async function fetchAllTimeRevenue(): Promise<void> {
-  if (!stripe) return;
-
-  let total = 0;
-  let latestCreated = 0;
-
-  for (const type of ["charge", "refund"] as const) {
-    for await (const txn of stripe.balanceTransactions.list({ type, limit: 100 })) {
-      total += txn.amount;
-      if (txn.created > latestCreated) latestCreated = txn.created;
-    }
-  }
-
-  currentRevenue = total;
-  lastFetchTimestamp = latestCreated;
-  lastSyncTime = Date.now();
-  lastSyncError = null;
-  consecutiveFailures = 0;
-  console.log(`Stripe: initial revenue = $${(currentRevenue / 100).toFixed(2)}`);
-}
-
-async function pollNewTransactions(): Promise<void> {
-  if (!stripe) return;
+async function syncRevenue(): Promise<void> {
+  if (!tracker) return;
 
   try {
-    let latestCreated = lastFetchTimestamp;
-
-    for (const type of ["charge", "refund"] as const) {
-      for await (const txn of stripe.balanceTransactions.list({
-        type,
-        limit: 100,
-        created: { gt: lastFetchTimestamp },
-      })) {
-        currentRevenue += txn.amount;
-        if (txn.created > latestCreated) latestCreated = txn.created;
-      }
-    }
-
-    lastFetchTimestamp = latestCreated;
+    await tracker.sync();
     lastSyncTime = Date.now();
     lastSyncError = null;
     consecutiveFailures = 0;
+
+    if (tracker.currencies.length > 1 && !warnedAboutCurrencies) {
+      warnedAboutCurrencies = true;
+      console.warn(
+        `WARNING: this account settles in several currencies (${tracker.currencies.join(", ")}). ` +
+          "Amounts are added without conversion, so the total is not meaningful."
+      );
+    }
   } catch (err) {
     consecutiveFailures++;
     lastSyncError = err instanceof Error ? err.message : String(err);
     if (consecutiveFailures >= 3) {
-      console.error(`Stripe poll: ${consecutiveFailures} consecutive failures — ${lastSyncError}`);
+      console.error(`Stripe sync: ${consecutiveFailures} consecutive failures — ${lastSyncError}`);
     } else {
-      console.error("Stripe poll error:", err);
+      console.error("Stripe sync error:", err);
     }
   }
 }
@@ -244,14 +221,11 @@ if (!ADMIN_PASSWORD) {
 if (!stripe) {
   console.warn("WARNING: STRIPE_SECRET_KEY is not set. Revenue will remain at 0.");
 } else {
-  try {
-    await fetchAllTimeRevenue();
-  } catch (err) {
-    consecutiveFailures++;
-    lastSyncError = err instanceof Error ? err.message : String(err);
-    console.error("Stripe initial fetch failed:", err);
+  await syncRevenue();
+  if (lastSyncTime) {
+    console.log(`Stripe: initial revenue = $${(tracker!.totalCents / 100).toFixed(2)}`);
   }
-  setInterval(pollNewTransactions, STRIPE_POLL_INTERVAL);
+  setInterval(syncRevenue, STRIPE_POLL_INTERVAL);
 }
 
 const server = Bun.serve({
@@ -275,7 +249,7 @@ const server = Bun.serve({
     // GET /api/stats
     if (req.method === "GET" && path === "/api/stats") {
       return jsonResponse({
-        revenue: currentRevenue / 100,
+        revenue: (tracker?.totalCents ?? 0) / 100,
         revenueGoal: data.revenueGoal,
         costTotal: data.costTotal,
         costBudgetCap: data.costBudgetCap,

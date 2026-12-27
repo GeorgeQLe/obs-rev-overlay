@@ -97,14 +97,14 @@ Updates cost total, budget cap, display mode, and/or rotation interval. Password
 
 - **Metric**: Net revenue (successful payments minus refunds)
 - **Scope**: All-time total
-- **API**: Use Stripe's Balance Transactions API to sum all `charge` and `refund` type transactions
+- **API**: Use Stripe's Balance Transactions API to sum charges and refunds, including the `payment` and `payment_refund` types that Stripe uses for non-card methods (full list in `revenue.ts`)
 - **Polling interval**: Every 30 seconds
 - **API Key**: Stored in `.env` as `STRIPE_SECRET_KEY`
 
 ### Implementation Notes
 
 - On server start, fetch the full all-time balance and cache it
-- Every 30s, fetch only new transactions since the last check (use `created` filter) and update the cached total
+- Every 30s, fetch transactions created since shortly before the newest one seen (use `created` filter), skip ids already counted, and update the cached total
 - This avoids re-fetching all history on every poll
 
 ## Overlay Display
