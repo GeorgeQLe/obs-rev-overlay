@@ -16,7 +16,10 @@
     !goal ? 0 : Math.min(100, Math.max(0, (current / goal) * 100));
 
   function animateValue(el, from, to, duration, formatter) {
-    if (from === to) return;
+    if (from === to) {
+      el.textContent = formatter(to);
+      return;
+    }
     const start = performance.now();
     const delta = to - from;
     function tick(now) {
@@ -46,6 +49,7 @@
 
   let prevStats = null;
   let rotationTimer = null;
+  let rotationMs = 0;
   let showingRevenue = true;
 
   function pulseElement(el) {
@@ -97,14 +101,14 @@
 
     if (mode === "rotate") {
       const intervalMs = interval * 1000;
-      if (!rotationTimer || rotationTimer._interval !== intervalMs) {
+      if (!rotationTimer || rotationMs !== intervalMs) {
         clearInterval(rotationTimer);
         rotationTimer = setInterval(() => {
           showingRevenue = !showingRevenue;
           revBar.classList.toggle("visible", showingRevenue);
           costBar.classList.toggle("visible", !showingRevenue);
         }, intervalMs);
-        rotationTimer._interval = intervalMs;
+        rotationMs = intervalMs;
         showingRevenue = true;
         revBar.classList.add("visible");
         costBar.classList.remove("visible");
